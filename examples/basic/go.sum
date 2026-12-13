@@ -1,4 +1,2 @@
-github.com/JaimeMaertz/gpib v0.1.0 h1:BD7H5fOKoPfYtcPDdOFulJXlsCLYHCSCH7UmI50WLJc=
-github.com/JaimeMaertz/gpib v0.1.0/go.mod h1:l7OY3OFE3RpfDfa9sYPfSRQQ+9sPkk7msj2wN2vcz3Y=
-github.com/JaimeMaertz/hp34401a v0.1.0 h1:sUXwJUyDQakU7pNZ+FxhOWXCm49mACjNgJ3dGfNT3k4=
-github.com/JaimeMaertz/hp34401a v0.1.0/go.mod h1:2ba4zi41x7roudvBA92O8NwpGUiW9HHdgBaxvxyCaiQ=
+github.com/JaimeMaertz/gpib v0.1.1 h1:FXFtdVp9cmSYeFR3bq0HBqCjUxzB0foyL+MfOPDqf5c=
+github.com/JaimeMaertz/gpib v0.1.1/go.mod h1:l7OY3OFE3RpfDfa9sYPfSRQQ+9sPkk7msj2wN2vcz3Y=
