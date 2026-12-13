@@ -38,7 +38,7 @@ See [`examples/basic`](examples/basic) for a complete program.
 
 `New` opens the multimeter with a 10 s timeout, sends a device clear (discarding any reply or measurement left by an earlier program), confirms `*IDN?` identifies a 34401A, and empties the error queue with `*CLS`. `NewWithTimeout` does the same with another timeout (`gpib.T30s`, `gpib.T100s`, …) for long `READ?`/`FETCh?` runs. Every `Measure*` method (`MeasureDCVoltage`, `MeasureDCVoltageRatio`, `MeasureACVoltage`, `MeasureDCCurrent`, `MeasureACCurrent`, `MeasureTwoWireResistance`, `MeasureFourWireResistance`, `MeasureFrequency`, `MeasurePeriod`) takes a range and resolution (each a numeric value, `"MIN"`, `"MAX"`, or `"DEF"`) and returns a parsed `float64` reading. `MeasureContinuity` and `MeasureDiode` take no arguments — the instrument fixes their range and resolution.
 
-Every `Configure*` method mirrors the `Measure*` set but sets up the measurement without triggering it. It reads the meter's error queue empty before and after sending. If anything was there, it returns an `*InstrumentError`. `Reply` holds what this setting caused (e.g. `-222,"Data out of range"`). `Earlier` holds what was already queued by a raw `Write`, by `INIT`, or by a query that returned data and also queued an error (`FETC?` on empty memory gives −230). `SettingAccepted()` is true when only `Earlier` is set. `GetConfiguration` (`CONF?`) queries the present configuration as a string.
+Every `Configure*` method mirrors the `Measure*` set but sets up the measurement without triggering it. It reads the meter's error queue empty before and after sending. If anything was there, it returns an `*InstrumentError`. `Reply` holds what this setting caused (e.g. `-222,"Data out of range"`). `Earlier` holds what was already queued, by a raw `Write` or by `INIT`. `SettingAccepted()` is true when only `Earlier` is set. `GetConfiguration` (`CONF?`) queries the present configuration as a string.
 
 **`GetRead`/`InitiateStoredMeasurement`/`FetchStoredMeasurement`/`SetSampleCount`/`GetSampleCount`** cover the trigger/sample-count workflow for taking more than one reading per trigger (`SAMPle:COUNt`, up to 50,000) or storing readings in the instrument's internal memory (`INITiate`/`FETCh?`, up to 512) instead of returning them immediately. `GetRead` and `FetchStoredMeasurement` return raw strings rather than `float64`, since they can come back as a comma-separated list of multiple readings.
 
@@ -58,6 +58,14 @@ Every `Configure*` method mirrors the `Measure*` set but sets up the measurement
   - After a timeout the error queue is read, so a rejected query reports why. The error wraps an `*InstrumentError` (`errors.As` finds it) holding everything queued at that moment, which can include entries from earlier commands.
   - For long `READ?`/`FETCh?` runs use `NewWithTimeout`.
   - `READ?` can't be used with trigger source BUS (error -214) or an infinite trigger count.
+- **Bench results (34401A, firmware 9-5-2, 2026-12-12):**
+  - Multi-reading replies come back whole at every size tried, from 1 to 4096 readings, including 4095 (65,520 bytes). INIT + FETC? of 512 readings works too.
+  - A rejected setting is reported as its own error. An error left by a raw `Write` is reported as `Earlier`, with the setting accepted.
+  - A query the meter rejects sends no reply. `FETC?` on empty memory gives −230, and `MEAS?` with autorange and a fixed resolution gives −221. The driver times out, clears the meter, reports the entry, and the next query gets its own answer.
+  - `READ?` under `TRIG:SOUR BUS` deadlocks (−214) the same way.
+  - Under `TRIG:SOUR BUS`, `SYST:ERR?` is answered at once even while an INIT waits for its trigger.
+  
+  Use `NewWithTimeout` with a short timeout if rejected queries are likely, since each one costs a full timeout.
 - **Fixed in v0.1.1:** multi-reading replies over 15 readings were cut short with no error (in `gpib` v0.1.0), and the leftover became the next query's answer. Rejected settings went unreported. `New` didn't clear the meter or check that it was a 34401A.
 
 ## License

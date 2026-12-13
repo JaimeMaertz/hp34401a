@@ -46,9 +46,12 @@ type bus interface {
 //
 // For Configure* and SetSampleCount the queue is read before and after the
 // command, so the entries are split: Reply holds what this command caused,
-// Earlier what was already queued (by a raw Write, by INIT, or by a query
-// that returned data and also queued an error, such as FETC? on empty
-// memory, -230). Reply empty means the setting itself was accepted.
+// Earlier what was already queued (by a raw Write, by INIT, or by any
+// query that answered and also queued an error). Reply empty means the
+// setting itself was accepted. (A query the meter rejects outright, such
+// as FETC? on empty memory, -230, or MEAS? with autorange and a fixed
+// resolution, -221, sends no reply at all on a 34401A, bench 2026-12-12;
+// that error comes back from the query itself, after its timeout.)
 //
 // After a query times out, the queue is read for the reason and every
 // entry is in Reply; the split doesn't apply there (it would need a queue

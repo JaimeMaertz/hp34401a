@@ -21,10 +21,11 @@ import (
 //   - being read with nothing to send queues -420 and the read times out;
 //   - device clear empties the output buffer (page 160).
 //
-// Command responses (which commands queue which errors, and whether a
-// reply still comes) follow the error list; where the manual doesn't say
-// whether a reply still comes (MEAS? after -221), the fake assumes it does,
-// which is the case that matters for attribution.
+// Command responses (which commands queue which errors) follow the error
+// list. Whether a rejected query still replies was settled on a real
+// 34401A (firmware 9-5-2) on 2026-12-12: FETC? on empty memory (-230) and
+// MEAS? with autorange and a fixed resolution (-221) both queue the error
+// and send NO reply, so the driver takes its timeout path.
 type fakeMeter struct {
 	id      string
 	queue   []string
@@ -83,13 +84,13 @@ func (m *fakeMeter) Write(cmd string) error {
 		}
 		if r == "DEF" && res != "DEF" {
 			m.push(-221, "Settings conflict")
+			return nil // the real meter doesn't reply (bench, 2026-12-12)
 		}
 		if head == "MEAS:VOLT:DC?" {
 			m.reply("+1.00000000E+00")
 		}
 	case "FETC?":
-		m.push(-230, "Data stale") // empty memory; a reading is still returned
-		m.reply("+0.00000000E+00")
+		m.push(-230, "Data stale") // empty memory: no reply (bench, 2026-12-12)
 	case "SAMP:COUN":
 		if args == "60000" {
 			m.push(-222, "Data out of range")
@@ -153,30 +154,28 @@ func instrumentError(t *testing.T, err error) *InstrumentError {
 	return ie
 }
 
-// Round 3, H1: an error queued by a query that still returned data must
-// not be blamed on the next, valid, setting.
-func TestErrorFromSuccessfulQueryIsEarlier(t *testing.T) {
-	d := openFake(t, &fakeMeter{})
-	if _, err := d.MeasureDCVoltage("DEF", "0.001"); err != nil {
-		t.Fatalf("measure returned %v; the reading came back", err)
-	}
-	ie := instrumentError(t, d.ConfigureDCVoltage("10", "DEF"))
-	if !ie.SettingAccepted() || !strings.Contains(ie.Earlier, "-221") {
-		t.Fatalf("got Reply %q Earlier %q; want accepted, -221 as Earlier", ie.Reply, ie.Earlier)
-	}
-	if err := d.ConfigureDCVoltage("1", "DEF"); err != nil {
-		t.Fatalf("next setting: %v (queue should be empty)", err)
-	}
-}
-
-func TestFetchOnEmptyMemoryIsEarlier(t *testing.T) {
-	d := openFake(t, &fakeMeter{})
-	if _, err := d.FetchStoredMeasurement(); err != nil {
-		t.Fatal(err)
-	}
-	ie := instrumentError(t, d.SetSampleCount("5"))
-	if !ie.SettingAccepted() || !strings.Contains(ie.Earlier, "-230") {
-		t.Fatalf("got Reply %q Earlier %q", ie.Reply, ie.Earlier)
+// A query the meter rejects without replying (as the real 34401A does for
+// these two, bench 2026-12-12): a timeout carrying the queue entry, the
+// meter cleared, and nothing left for the next setting.
+func TestQueryRejectedWithoutReply(t *testing.T) {
+	for _, c := range []struct {
+		name, code string
+		query      func(d *Device) error
+	}{
+		{"MEAS? DEF,0.001", "-221", func(d *Device) error { _, err := d.MeasureDCVoltage("DEF", "0.001"); return err }},
+		{"FETC? on empty memory", "-230", func(d *Device) error { _, err := d.FetchStoredMeasurement(); return err }},
+	} {
+		d := openFake(t, &fakeMeter{})
+		err := c.query(d)
+		if !isTimeout(err) {
+			t.Fatalf("%s: got %v, want a timeout", c.name, err)
+		}
+		if ie := instrumentError(t, err); !strings.Contains(ie.Reply, c.code) {
+			t.Fatalf("%s: queue entries %q, want %s", c.name, ie.Reply, c.code)
+		}
+		if err := d.ConfigureDCVoltage("10", "DEF"); err != nil {
+			t.Fatalf("%s: next setting: %v", c.name, err)
+		}
 	}
 }
 
