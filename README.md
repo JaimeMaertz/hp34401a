@@ -47,7 +47,7 @@ Every `Configure*` method mirrors the `Measure*` set but sets up the measurement
 ## Known limitations
 
 - **Not safe for concurrent use** — same as the underlying `gpib.Device`.
-- **Not hardware-verified.** Every command was cross-checked against the User's Guide's command tables and reading-format description, but this driver hasn't itself been exercised against a real 34401A.
+- **Lightly tested on hardware.** Earlier versions were used and tested lightly with a real 34401A, and every command was cross-checked against the User's Guide's command tables and reading-format description. The v0.1.1 changes (whole multi-reading replies, the error-queue reporting, the clear after a timeout) are tested against a simulated meter but haven't yet been run on an instrument. More bench testing is planned.
 - **`MeasureContinuity`/`MeasureDiode`/`ConfigureContinuity`/`ConfigureDiode` previously took range/resolution arguments** they shouldn't have — the manual's command tables show these four with no parameters (their range and resolution are fixed by the instrument). Sending the old form (`MEAS:CONT? <range>,<resolution>`) would very likely have raised a "too many parameters" error rather than doing anything. Fixed by dropping the arguments.
 - **`GetSampleCount` parses the response as a float, not an integer**, because the manual doesn't pin down whether `SAMPle:COUNt?` (a "non-reading query") returns a plain integer or the scientific-notation format used for actual readings. Parsing as `float64` first and rounding handles either.
 - **Errors the meter reports:**
