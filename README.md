@@ -46,6 +46,7 @@ Every `Configure*` method mirrors the `Measure*` set but sets up the measurement
 
 ## Known limitations
 
+- **Frequency and period take a frequency or a period, not a voltage range.** `MeasureFrequency`/`ConfigureFrequency` want the expected frequency and resolution in Hz, `MeasurePeriod`/`ConfigurePeriod` the expected period and resolution in seconds (or `"DEF"`); the input voltage autoranges. A period range above 0.33 s draws −222 "Data out of range" and no reading. Checked against a 33120A on 2026-12-14, along with `MeasureACVoltage` (true RMS of sine, square, triangle and ramp within 0.3 % of theory) and `GetConfiguration`.
 - **Not safe for concurrent use** — same as the underlying `gpib.Device`.
 - **Tested on hardware.** v0.1.1 was run on a real 34401A (firmware 9-5-2) on 2026-12-12: whole multi-reading replies, the error-queue reporting and the clear after a timeout all behaved as documented (results below). Earlier versions were used lightly with a real meter, and every command was cross-checked against the User's Guide. The tests also run against a simulated meter that follows the real one's behaviour.
 - **`MeasureContinuity`/`MeasureDiode`/`ConfigureContinuity`/`ConfigureDiode` previously took range/resolution arguments** they shouldn't have — the manual's command tables show these four with no parameters (their range and resolution are fixed by the instrument). Sending the old form (`MEAS:CONT? <range>,<resolution>`) would very likely have raised a "too many parameters" error rather than doing anything. Fixed by dropping the arguments.

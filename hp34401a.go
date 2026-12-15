@@ -183,13 +183,21 @@ func (d *Device) MeasureFourWireResistance(measurementRange, measurementResoluti
 // MeasureFrequency sends MEASure:FREQuency? and returns a frequency
 // reading, in Hz. There's one "range" for all inputs from 3 Hz to
 // 300 kHz; with no signal applied this returns 0 (page 118).
+// measurementRange is the expected frequency in Hz, not a voltage (the
+// input voltage autoranges), and measurementResolution is in Hz; "DEF"
+// works for both. Passing "10" meaning 10 V asks for a 10 Hz signal: the
+// meter accepts it and stores a 3 Hz range (seen on the bench, 2026-12-14).
 func (d *Device) MeasureFrequency(measurementRange, measurementResolution string) (float64, error) {
 	return d.measure(fmt.Sprintf("MEAS:FREQ? %s,%s", measurementRange, measurementResolution))
 }
 
 // MeasurePeriod sends MEASure:PERiod? and returns a period reading, in
 // seconds. There's one "range" for all inputs from 0.33s to 3.3µs; with
-// no signal applied this returns 0 (page 118).
+// no signal applied this returns 0 (page 118). measurementRange is the
+// expected period in seconds, not a voltage, and measurementResolution is
+// in seconds; "DEF" works for both. A range above 0.33 s (e.g. "10")
+// draws -222 "Data out of range" and no reading (seen on the bench,
+// 2026-12-14).
 func (d *Device) MeasurePeriod(measurementRange, measurementResolution string) (float64, error) {
 	return d.measure(fmt.Sprintf("MEAS:PER? %s,%s", measurementRange, measurementResolution))
 }
@@ -253,13 +261,15 @@ func (d *Device) ConfigureFourWireResistance(measurementRange, measurementResolu
 }
 
 // ConfigureFrequency sends CONFigure:FREQuency to set up a frequency
-// measurement without triggering it (page 120).
+// measurement without triggering it (page 120). The arguments are a
+// frequency and a resolution in Hz, as for MeasureFrequency.
 func (d *Device) ConfigureFrequency(measurementRange, measurementResolution string) error {
 	return d.configure(fmt.Sprintf("CONF:FREQ %s,%s", measurementRange, measurementResolution))
 }
 
 // ConfigurePeriod sends CONFigure:PERiod to set up a period measurement
-// without triggering it (page 120).
+// without triggering it (page 120). The arguments are a period and a
+// resolution in seconds, as for MeasurePeriod.
 func (d *Device) ConfigurePeriod(measurementRange, measurementResolution string) error {
 	return d.configure(fmt.Sprintf("CONF:PER %s,%s", measurementRange, measurementResolution))
 }
